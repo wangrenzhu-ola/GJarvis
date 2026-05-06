@@ -1,0 +1,97 @@
+# Feishu/Lark Adapter and Docker Runtime
+
+GJarvis issue #3 adds a stdlib-only HTTP boundary that can run in Docker and receive Feishu/Lark bot callbacks for smoke and staging usage.
+
+## Runtime endpoints
+
+- `GET /health` returns service health JSON.
+- `POST /conversation` accepts a natural-language demand and returns:
+  - structured demand card;
+  - Markdown-ready GitHub Issue draft;
+  - optional dry-run GitHub issue-create command;
+  - GCW handoff command hint.
+- `POST /feishu/webhook` (alias: `/webhook/feishu`) handles Feishu URL verification and message events.
+
+Example conversation request:
+
+```bash
+curl -s http://127.0.0.1:8080/conversation \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "text":"需要从飞书收集需求，生成 GitHub Issue 草稿并交接 GCW",
+    "source":"feishu",
+    "priority":"high",
+    "requester":"demo-user",
+    "repo":"wangrenzhu-ola/GJarvis"
+  }'
+```
+
+By default this only returns the `gh issue create ...` command and does **not** write to GitHub. A real GitHub write requires an explicit `"yes": true` request plus a working `gh` installation/auth inside the runtime.
+
+## Docker
+
+```bash
+cp .env.example .env
+python scripts/docker/blackbox_acceptance.py
+```
+
+Manual run:
+
+```bash
+docker build -t gjarvis:local .
+docker run --rm -p 8080:8080 --env-file .env gjarvis:local
+curl -s http://127.0.0.1:8080/health
+```
+
+Docker Compose:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+## Feishu callback setup
+
+1. Create or open a Feishu/Lark custom bot/app.
+2. Configure the callback URL to your public HTTPS tunnel/reverse proxy path:
+   - `https://<your-domain>/feishu/webhook`
+3. Copy Feishu's verification token into `.env`:
+
+   ```dotenv
+   FEISHU_VERIFICATION_TOKEN=<token-from-feishu>
+   ```
+
+4. Feishu URL verification sends:
+
+   ```json
+   {"type":"url_verification","challenge":"...","token":"..."}
+   ```
+
+   GJarvis returns `{"challenge":"..."}` when the token matches.
+
+5. Message callbacks should include Feishu event content like:
+
+   ```json
+   {
+     "event": {
+       "sender": {"sender_id": {"open_id": "ou_xxx"}},
+       "message": {"content": "{\"text\":\"需要生成日报并发飞书\"}"}
+     }
+   }
+   ```
+
+The adapter also accepts simplified smoke payloads with top-level `text`, `message`, or `demand`.
+
+## Safety and auth
+
+- GitHub writes are off by default.
+- `GJARVIS_DEFAULT_REPO` only enables dry-run command generation for Feishu messages; it does not grant write permission.
+- Do not mount GitHub tokens or authenticated `gh` credentials into the container unless you intentionally want to support explicit `"yes": true` creates.
+- Feishu token validation is enabled only when `FEISHU_VERIFICATION_TOKEN` is non-empty, which keeps local smoke tests simple.
+
+## Troubleshooting
+
+- `403 invalid Feishu verification token`: verify `.env` matches Feishu's callback token.
+- `400 Feishu event does not contain text content`: check the event `message.content` is JSON with a `text` field, or use top-level `text` for smoke tests.
+- `curl /health` fails in Docker: ensure the container port `8080` is mapped and the app is listening on `0.0.0.0`.
+- Real issue creation fails: install `gh` in the runtime, run `gh auth login`, and send `"yes": true`; otherwise use the returned dry-run command manually.

@@ -1,0 +1,15 @@
+services:
+  gjarvis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gjarvis:issue3
+    environment:
+      GJARVIS_HOST: ${GJARVIS_HOST:-0.0.0.0}
+      GJARVIS_PORT: 8080
+      GJARVIS_HTTP_ACCESS_LOG: ${GJARVIS_HTTP_ACCESS_LOG:-0}
+      GJARVIS_DEFAULT_REPO: ${GJARVIS_DEFAULT_REPO:-}
+      FEISHU_VERIFICATION_TOKEN: ${FEISHU_VERIFICATION_TOKEN:-}
+    ports:
+      - "${GJARVIS_PORT:-8080}:8080"
+    restart: unless-stopped
