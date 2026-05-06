@@ -41,11 +41,34 @@ Hermes Agent + HKTMemory provider + GStack skills + Kimi K2.6 + Feishu WebSocket
 
 ### Hermes acceptance bot runtime
 
-Use the repeatable installer:
+Use the repeatable installer on an already-provisioned AI Infra host:
 
 ```bash
 python3 scripts/docker/install_hermes_gjarvis_runtime.py --reset-data
 ```
+
+On a **new machine** with Docker + git, bootstrap sources first, then finish secrets through Hermes setup:
+
+```bash
+python3 scripts/docker/install_hermes_gjarvis_runtime.py --new-machine
+# interactive final configuration; sets model/Feishu/HKTMemory credentials in the mounted Hermes home
+docker run --rm -it -v ~/.hermes-gjarvis-docker:/opt/data hermes-agent:gjarvis-kimi-hkt setup
+# start after setup
+python3 scripts/docker/install_hermes_gjarvis_runtime.py
+```
+
+If `bun` is not installed on the host, the installer uses Docker image `oven/bun:1` to generate GStack Hermes skills.
+
+New-machine source defaults:
+
+```text
+Hermes Agent: https://github.com/NousResearch/hermes-agent.git
+GStack:       https://github.com/garrytan/gstack.git
+HKT provider: git@github.com:wangrenzhu-ola/hktmemory-provider-hermes.git
+Cache dir:    ~/.cache/gjarvis-runtime
+```
+
+A private HKTMemory provider clone requires GitHub SSH/auth on the new machine before running the installer.
 
 What it enforces:
 
