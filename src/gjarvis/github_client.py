@@ -25,11 +25,16 @@ def build_issue_create_command(
     body_path = Path(body_file)
     if not body_path.exists():
         raise GitHubIssueError(f"Body file does not exist: {body_path}")
-    command = ["gh", "issue", "create", "--repo", repo, "--title", title, "--body-file", str(body_path)]
-    for label in labels or []:
-        if label:
-            command.extend(["--label", label])
-    return command
+    return _append_labels(
+        ["gh", "issue", "create", "--repo", repo, "--title", title, "--body-file", str(body_path)], labels
+    )
+
+
+def build_issue_create_command_with_body(
+    *, repo: str, title: str, body: str, labels: list[str] | None = None
+) -> list[str]:
+    _validate_repo(repo)
+    return _append_labels(["gh", "issue", "create", "--repo", repo, "--title", title, "--body", body], labels)
 
 
 def create_issue(
@@ -72,6 +77,13 @@ def create_issue(
 
     url = completed.stdout.strip().splitlines()[-1] if completed.stdout.strip() else None
     return GitHubIssueResult(True, "GitHub Issue created.", command, url=url)
+
+
+def _append_labels(command: list[str], labels: list[str] | None = None) -> list[str]:
+    for label in labels or []:
+        if label:
+            command.extend(["--label", label])
+    return command
 
 
 def _validate_repo(repo: str) -> None:

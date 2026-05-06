@@ -14,11 +14,11 @@ MVP 目标不是替代 Hermes/GCW，而是在它们前面提供一层轻量产�
 ## Core Flow
 
 ```text
-User natural language
+User natural language (CLI / HTTP / Feishu webhook)
   -> GJarvis demand parser
   -> Structured demand card
   -> Markdown GitHub Issue draft
-  -> Optional gh issue create
+  -> Optional gh issue create (dry-run by default)
   -> /gcw <issue-url>
   -> GCW PMO execution and artifact return
 ```
@@ -114,7 +114,34 @@ gjarvis create-issue \
 gh auth login
 ```
 
-### 4. GCW Handoff
+### 4. Run the HTTP service / Docker runtime
+
+Local HTTP service:
+
+```bash
+gjarvis-http --host 0.0.0.0 --port 8080
+curl -s http://127.0.0.1:8080/health
+curl -s http://127.0.0.1:8080/conversation \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"需要从飞书收集需求并生成 Issue 草稿","repo":"wangrenzhu-ola/GJarvis"}'
+```
+
+Docker runtime:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Black-box acceptance（构建并启动容器，验证 health、conversation、dry-run Issue create、GCW handoff、Feishu webhook smoke）：
+
+```bash
+python scripts/docker/blackbox_acceptance.py
+```
+
+Feishu callback/auth/safety/troubleshooting 详见 [`docs/feishu_runtime.md`](docs/feishu_runtime.md)。
+
+### 5. GCW Handoff
 
 Issue 创建并审阅后，将 Issue URL 交给 GCW：
 
@@ -151,13 +178,22 @@ GJarvis/
 ├── README.md
 ├── docs/
 │   ├── architecture.md
+│   ├── feishu_runtime.md
 │   └── gcw_handoff.md
+├── scripts/docker/
+│   └── blackbox_acceptance.py
+├── Dockerfile
+├── docker-compose.yml
+├── .env.example
 ├── src/gjarvis/
 │   ├── cli.py
+│   ├── feishu.py
 │   ├── github_client.py
+│   ├── http_service.py
 │   ├── models.py
 │   ├── parser.py
-│   └── renderer.py
+│   ├── renderer.py
+│   └── workflow.py
 └── tests/
     ├── test_cli_smoke.py
     ├── test_github_client.py
@@ -170,6 +206,8 @@ GJarvis/
 ```bash
 pytest -q
 python -m gjarvis.cli draft "帮我做一个需求入口，需要生成 Issue 草稿并输出 GCW handoff" --source cli --priority high
+python -m gjarvis.http_service --host 127.0.0.1 --port 8080
+python scripts/docker/blackbox_acceptance.py
 python -m gjarvis.cli gcw-handoff https://github.com/wangrenzhu-ola/GJarvis/issues/1
 ```
 
