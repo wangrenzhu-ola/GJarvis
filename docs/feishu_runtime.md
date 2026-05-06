@@ -30,6 +30,55 @@ By default this only returns the `gh issue create ...` command and does **not** 
 
 ## Docker
 
+There are two Docker runtimes:
+
+1. **Lightweight webhook runtime** for local `/conversation` and Feishu callback smoke tests.
+2. **Hermes acceptance bot runtime** for the QR-onboarded Feishu bot. This is the production-like GJarvis foundation and must include:
+
+```text
+Hermes Agent + HKTMemory provider + GStack skills + Kimi K2.6 + Feishu WebSocket
+```
+
+### Hermes acceptance bot runtime
+
+Use the repeatable installer:
+
+```bash
+python3 scripts/docker/install_hermes_gjarvis_runtime.py --reset-data
+```
+
+What it enforces:
+
+- isolated Docker HERMES_HOME at `~/.hermes-gjarvis-docker`;
+- container `gjarvis-feishu-kimi`;
+- image `hermes-agent:gjarvis-kimi-hkt`;
+- model `kimi-coding/kimi-k2.6` with `fallback_providers: []`;
+- GStack skills copied from `~/gstack/.hermes/skills`;
+- HKTMemory provider plugin copied from `~/.hermes/plugins/hktmemory`;
+- `hktmemory-provider-hermes` installed into the runtime image;
+- enterprise memory mounted read-only from `~/work/AI-Infra/enterprise-knowledge-memory` to `/opt/hktmemory`;
+- Feishu QR-onboarded credentials and Kimi/HKTMemory secrets preserved from the previous data dir or sourced from `~/.hermes/.env` / `/tmp/gjarvis-feishu-credentials.full.json` without printing them.
+
+Verification commands:
+
+```bash
+docker ps --filter name=gjarvis-feishu-kimi --format '{{.Names}} {{.Status}} {{.Image}}'
+docker exec gjarvis-feishu-kimi /opt/hermes/.venv/bin/hermes gateway status
+find ~/.hermes-gjarvis-docker/skills -maxdepth 2 -type d -name 'gstack*' | wc -l
+```
+
+Expected evidence:
+
+```text
+gjarvis-feishu-kimi Up ... hermes-agent:gjarvis-kimi-hkt
+✓ Gateway is running
+GStack skill dirs >= 40
+HKTMemory provider_loaded=True provider_available=True
+Feishu/Lark WebSocket connected in docker logs
+```
+
+### Lightweight webhook runtime
+
 ```bash
 cp .env.example .env
 python scripts/docker/blackbox_acceptance.py
