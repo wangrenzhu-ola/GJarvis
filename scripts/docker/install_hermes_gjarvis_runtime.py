@@ -37,6 +37,10 @@ DEFAULT_PROVIDER = "kimi-coding"
 DEFAULT_KIMI_BASE_URL = "https://api.kimi.com/coding"
 DEFAULT_NAMESPACE = "ai_infra_enterprise_knowledge"
 DEFAULT_BOT_NAME = "Infra工程大脑"
+DEFAULT_CACHE_DIR = "~/.cache/gjarvis-runtime"
+DEFAULT_HERMES_AGENT_URL = "https://github.com/NousResearch/hermes-agent.git"
+DEFAULT_GSTACK_URL = "https://github.com/garrytan/gstack.git"
+DEFAULT_HKT_PROVIDER_URL = "git@github.com:wangrenzhu-ola/hktmemory-provider-hermes.git"
 
 SECRET_KEYS = {
     "KIMI_API_KEY",
@@ -125,6 +129,43 @@ def load_feishu_credentials(path: Path) -> dict[str, str]:
     return out
 
 
+def ensure_repo(path: Path, url: str, *, branch: str = "main", bootstrap: bool = False) -> Path:
+    if (path / ".git").is_dir():
+        run(["git", "fetch", "--depth", "1", "origin", branch], cwd=path)
+        run(["git", "checkout", branch], cwd=path)
+        run(["git", "reset", "--hard", f"origin/{branch}"], cwd=path)
+        return path
+    if not bootstrap:
+        raise SystemExit(f"missing repo {path}; pass --bootstrap-missing or --new-machine")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    run(["git", "clone", "--single-branch", "--depth", "1", "--branch", branch, url, str(path)])
+    return path
+
+
+def ensure_gstack_skills(gstack_repo: Path, *, bootstrap: bool = False) -> Path:
+    skills = gstack_repo / ".hermes" / "skills"
+    if list(skills.glob("gstack*/SKILL.md")):
+        return skills
+    if not bootstrap:
+        raise SystemExit(f"missing generated gstack skills: {skills}; pass --bootstrap-missing or --new-machine")
+    if shutil.which("bun"):
+        run(["bun", "install", "--frozen-lockfile"], cwd=gstack_repo)
+        run(["bun", "run", "gen:skill-docs", "--host", "hermes"], cwd=gstack_repo)
+    else:
+        # Use Docker so a fresh machine only needs Docker + git for gstack doc generation.
+        run([
+            "docker", "run", "--rm",
+            "-v", f"{gstack_repo}:/work",
+            "-w", "/work",
+            "oven/bun:1",
+            "bash", "-lc",
+            "bun install --frozen-lockfile && bun run gen:skill-docs --host hermes",
+        ])
+    if not list(skills.glob("gstack*/SKILL.md")):
+        raise SystemExit("gstack skill generation did not produce gstack*/SKILL.md")
+    return skills
+
+
 def image_exists(image: str) -> bool:
     proc = subprocess.run(["docker", "image", "inspect", image], text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return proc.returncode == 0
@@ -156,11 +197,27 @@ def copy_gstack_skills(source: Path, dest_root: Path) -> int:
         raise SystemExit(f"missing generated gstack skills: {source}")
     skills_dir = dest_root / "skills"
     skills_dir.mkdir(parents=True, exist_ok=True)
-    run(["rsync", "-a", f"{source}/", f"{skills_dir}/"])
+    for child in source.iterdir():
+        dest = skills_dir / child.name
+        if child.is_dir():
+            if dest.exists():
+                shutil.rmtree(dest)
+            shutil.copytree(child, dest, ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
+        elif child.is_file():
+            shutil.copy2(child, dest)
     count = sum(1 for _ in skills_dir.glob("gstack*/SKILL.md"))
     if count < 5:
         raise SystemExit(f"gstack skills install suspicious: only {count} gstack SKILL.md files")
     return count
+
+
+def resolve_hkt_plugin_dir(hkt_plugin_dir: Path, hkt_provider_dir: Path) -> Path:
+    if (hkt_plugin_dir / "__init__.py").exists():
+        return hkt_plugin_dir
+    packaged = hkt_provider_dir / "src" / "hktmemory_provider_hermes" / "hermes_plugin" / "hktmemory"
+    if (packaged / "__init__.py").exists():
+        return packaged
+    raise SystemExit(f"missing HKTMemory Hermes plugin; checked {hkt_plugin_dir} and {packaged}")
 
 
 def copy_hkt_plugin(source: Path, dest_root: Path) -> None:
@@ -229,8 +286,10 @@ def collect_env(args: argparse.Namespace, preserved_env: dict[str, str]) -> dict
         }
     )
     missing = [key for key in REQUIRED_KEYS if not clean.get(key)]
-    if missing:
+    if missing and not args.allow_missing_secrets:
         raise SystemExit("missing required secret/config keys: " + ", ".join(missing))
+    if missing:
+        print("missing secrets/config keys; run hermes setup next: " + ", ".join(missing))
     return clean
 
 
@@ -321,16 +380,45 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser.add_argument("--context-length", type=int, default=200000)
     parser.add_argument("--hkt-namespace", default=DEFAULT_NAMESPACE)
     parser.add_argument("--bot-name", default=DEFAULT_BOT_NAME)
+    parser.add_argument("--cache-dir", default=DEFAULT_CACHE_DIR)
+    parser.add_argument("--hermes-agent-url", default=DEFAULT_HERMES_AGENT_URL)
+    parser.add_argument("--gstack-url", default=DEFAULT_GSTACK_URL)
+    parser.add_argument("--hkt-provider-url", default=DEFAULT_HKT_PROVIDER_URL)
+    parser.add_argument("--bootstrap-missing", action="store_true", help="clone/generate missing Hermes, gstack, and HKTMemory provider sources")
+    parser.add_argument("--new-machine", action="store_true", help="bootstrap missing sources and allow secrets to be filled later by hermes setup")
+    parser.add_argument("--allow-missing-secrets", action="store_true", help="build foundation even when API/bot secrets are not configured yet")
+    parser.add_argument("--run-setup", action="store_true", help="after building, run interactive `hermes setup` inside the image")
     parser.add_argument("--reset-data", action="store_true", help="remove the existing data dir after preserving its .env secrets")
     parser.add_argument("--no-start", action="store_true")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
+    if args.new_machine:
+        args.bootstrap_missing = True
+        args.allow_missing_secrets = True
+        args.no_start = True
+
     data_dir = expand(args.data_dir)
+    cache_dir = expand(args.cache_dir)
     hermes_agent_dir = expand(args.hermes_agent_dir)
     gstack_skills = expand(args.gstack_skills)
     hkt_provider_dir = expand(args.hkt_provider_dir)
     hkt_plugin_dir = expand(args.hkt_plugin_dir)
     enterprise_memory_dir = expand(args.enterprise_memory_dir)
+
+    if args.bootstrap_missing:
+        if not (hermes_agent_dir / "Dockerfile").exists():
+            hermes_agent_dir = cache_dir / "hermes-agent"
+        if not (hkt_provider_dir / "pyproject.toml").exists():
+            hkt_provider_dir = cache_dir / "hktmemory-provider-hermes"
+        if not gstack_skills.is_dir():
+            gstack_repo = cache_dir / "gstack"
+        else:
+            gstack_repo = gstack_skills.parent.parent
+        ensure_repo(hermes_agent_dir, args.hermes_agent_url, bootstrap=True)
+        ensure_repo(hkt_provider_dir, args.hkt_provider_url, bootstrap=True)
+        ensure_repo(gstack_repo, args.gstack_url, bootstrap=True)
+        gstack_skills = ensure_gstack_skills(gstack_repo, bootstrap=True)
+        hkt_plugin_dir = resolve_hkt_plugin_dir(hkt_plugin_dir, hkt_provider_dir)
 
     preserved = parse_env(data_dir / ".env")
     if args.reset_data and data_dir.exists():
@@ -345,7 +433,11 @@ def main(argv: Iterable[str] | None = None) -> int:
     copy_hkt_plugin(hkt_plugin_dir, data_dir)
 
     if not (enterprise_memory_dir / "vector_store.db").exists():
-        raise SystemExit(f"missing enterprise vector DB: {enterprise_memory_dir / 'vector_store.db'}")
+        if args.allow_missing_secrets:
+            enterprise_memory_dir.mkdir(parents=True, exist_ok=True)
+            print(f"enterprise vector DB not found yet: {enterprise_memory_dir / 'vector_store.db'}; hermes setup/provider ingest can populate it later")
+        else:
+            raise SystemExit(f"missing enterprise vector DB: {enterprise_memory_dir / 'vector_store.db'}")
 
     ensure_base_image(args.base_image, hermes_agent_dir)
     build_runtime_image(args.runtime_image, args.base_image, hkt_provider_dir)
@@ -362,6 +454,12 @@ def main(argv: Iterable[str] | None = None) -> int:
     print(f"memory_provider=hktmemory namespace={args.hkt_namespace}")
     print(f"gstack_skills={gstack_count}")
     print("secrets=preserved/masked")
+    print("\nNext-step setup command for a new machine:")
+    print(f"docker run --rm -it -v {data_dir}:/opt/data {args.runtime_image} setup")
+    print("After setup/secrets are complete, start with:")
+    print(f"python3 scripts/docker/install_hermes_gjarvis_runtime.py")
+    if args.run_setup:
+        run(["docker", "run", "--rm", "-it", "-v", f"{data_dir}:/opt/data", args.runtime_image, "setup"], check=False)
     return 0
 
 
