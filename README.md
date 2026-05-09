@@ -144,7 +144,31 @@ python scripts/docker/blackbox_acceptance.py
 
 Feishu callback/auth/safety/troubleshooting 详见 [`docs/feishu_runtime.md`](docs/feishu_runtime.md)。
 
-### 5. GCW Handoff
+### 5. Boss Mac one-click profile scaffold
+
+为 Boss Mac 准备隔离的 Hermes/GJarvis profile（默认只写本地 scaffold，不安装/启动服务，不打印 secrets）：
+
+```bash
+scripts/install-boss-mac.sh
+```
+
+生成位置为 `~/.hermes-gjarvis-boss`，不会修改 Infra `~/.hermes`。Feishu QR/binding 由 Hermes native gateway setup 完成：
+
+```bash
+export HERMES_HOME="$HOME/.hermes-gjarvis-boss"
+hermes gateway setup
+```
+
+launchd 模板与诊断：
+
+```bash
+scripts/install-boss-mac.sh --install-launchd
+scripts/install-boss-mac.sh --diagnose-launchd
+```
+
+详见 [`docs/boss_mac_install.md`](docs/boss_mac_install.md)。
+
+### 6. GCW Handoff
 
 Issue 创建并审阅后，将 Issue URL 交给 GCW：
 
@@ -181,11 +205,14 @@ GJarvis/
 ├── README.md
 ├── docs/
 │   ├── architecture.md
+│   ├── boss_mac_install.md
 │   ├── feishu_runtime.md
 │   ├── gcw_handoff.md
 │   └── repository_canonical.md
-├── scripts/docker/
-│   └── blackbox_acceptance.py
+├── scripts/
+│   ├── install-boss-mac.sh
+│   └── docker/
+│       └── blackbox_acceptance.py
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example
