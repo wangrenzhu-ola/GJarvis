@@ -1,0 +1,158 @@
+# GJarvis built-in Boss Skill Pack manifest.
+# This pack is intentionally curated for executive demand intake and review.
+# It must not contain secrets or enable unrestricted local/remote execution.
+schema_version: 1
+pack:
+  id: gjarvis-boss-pack
+  name: GJarvis Boss Skill Pack
+  version: 0.1.0
+  profile: gjarvis-boss
+  description: >-
+    Curated safe-by-default skills for Boss Mac strategic review, reporting,
+    knowledge synthesis, and application review workflows.
+  safety_tier: A
+  default_policy: allowlist
+
+install:
+  profile_manifest_path: config/boss-skill-pack.manifest.yaml
+  policy_path: config/boss-skill-policy.yaml
+  copy_secrets: false
+  enable_unrestricted_terminal: false
+  credential_operations: false
+
+allowed_skills:
+  - id: strategic-review
+    tier: A
+    category: strategy
+    summary: Executive strategic review, option framing, risk/benefit tradeoffs.
+    source_skills:
+      - gstack-office-hours
+      - gstack-plan-review-workflow
+      - gstack-plan-ceo-review
+      - gstack-plan-eng-review
+      - gstack-plan-design-review
+      - gstack-plan-devex-review
+      - gstack-cso
+      - document-review
+    allowed_capabilities:
+      - read_user_provided_context
+      - summarize
+      - compare_options
+      - produce_recommendations
+  - id: executive-report
+    tier: A
+    category: reporting
+    summary: Boss-facing status reports, briefs, dashboards, and decision memos.
+    source_skills:
+      - feishu-executive-comms
+      - ai-infra-reporting
+      - ai-infra-progress-reporting
+      - demand-pool
+    allowed_capabilities:
+      - summarize
+      - format_markdown
+      - generate_tables
+      - cite_provided_sources
+  - id: knowledge-synthesis
+    tier: A
+    category: knowledge
+    summary: Synthesize provided/read-only enterprise knowledge into grounded answers.
+    source_skills:
+      - internal-knowledge-hktmemory
+      - enterprise-kb-intake
+      - external-tech-resource-scan
+      - founder-lens-prior-art-scan
+    allowed_capabilities:
+      - read_only_knowledge
+      - extract_facts
+      - cite_provided_sources
+      - identify_unknowns
+  - id: app-review
+    tier: A
+    category: product-review
+    summary: Review apps, product requirements, UX flows, release notes, and App Store compliance safely.
+    source_skills:
+      - app-store-review
+      - review-readiness-check
+      - privacy-policy-check
+      - iap-compliance
+      - subscription-disclosure
+      - ugc-safety-features
+      - metadata-accuracy
+      - screenshot-guidelines
+    allowed_capabilities:
+      - inspect_provided_artifacts
+      - summarize
+      - identify_risks
+      - propose_non_destructive_changes
+
+blocked_skill_patterns:
+  - id: unrestricted-terminal
+    category: remote-execution
+    reason: No unrestricted shell/terminal execution in boss profile by default.
+    match:
+      capabilities_any:
+        - unrestricted_terminal
+        - arbitrary_shell
+        - local_command_execution
+  - id: credential-ops
+    category: credentials
+    reason: Boss profile must not collect, print, modify, or exfiltrate credentials.
+    match:
+      capabilities_any:
+        - credential_read
+        - credential_write
+        - token_management
+        - secret_rotation
+        - password_reset
+  - id: deploy-ops
+    category: deployment
+    reason: Deployment/release actions require explicit reviewed enablement outside this pack.
+    match:
+      categories_any:
+        - deploy
+        - release
+        - infrastructure
+  - id: engineering-write-ops
+    category: engineering
+    reason: High-risk engineering mutations are blocked unless a later policy explicitly allows them.
+    match:
+      capabilities_any:
+        - code_write
+        - repository_write
+        - dependency_install
+        - database_migration
+  - id: remote-admin
+    category: remote-execution
+    reason: Remote administration and SSH-like execution are blocked by default.
+    match:
+      capabilities_any:
+        - ssh
+        - remote_command_execution
+        - remote_file_write
+  - id: red-team
+    category: security
+    reason: Red-team/offensive security tooling is out of scope for Boss Mac profile.
+    match:
+      categories_any:
+        - red-team
+        - offensive-security
+        - exploit
+
+runtime_guards:
+  secrets:
+    copy_from_existing_profiles: false
+    print_to_logs: false
+    store_in_manifest: false
+  file_access:
+    knowledge_sources_default: read-only
+    profile_isolation_required: true
+  writes:
+    github_default: dry-run-unless-explicit
+    local_profile_only: true
+  network:
+    remote_execution_default: false
+
+notes:
+  - This manifest is safe to copy into the isolated Boss profile.
+  - It records intended policy; it does not grant credentials or unrestricted execution.
