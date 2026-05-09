@@ -1,0 +1,128 @@
+schema_version: 1
+pack:
+  id: boss-query
+  name: Boss David Read-Only Query Bot
+  version: 0.1.0
+  profile: gjarvis-boss
+  description: >-
+    Read-only query skills for Boss David. Table-first, ≤3 sentences, ≤500 chars.
+    No mutations, no secrets, no deployment.
+  safety_tier: A
+  default_policy: allowlist
+  read_only: true
+
+skills:
+  - id: epic-status-reporting
+    tier: A
+    category: reporting
+    summary: Epic progress, risk summary, and ETA snapshots.
+    allowed_capabilities:
+      - read_user_provided_context
+      - summarize
+      - generate_tables
+      - cite_provided_sources
+    constraints:
+      - no_state_change
+      - no_command_execution
+
+  - id: demand-pool
+    tier: A
+    category: reporting
+    summary: Open/closed demand inventory and priority overview.
+    allowed_capabilities:
+      - read_user_provided_context
+      - summarize
+      - generate_tables
+      - cite_provided_sources
+    constraints:
+      - no_create
+      - no_update
+      - no_command_execution
+
+  - id: ai-infra-reporting
+    tier: A
+    category: reporting
+    summary: Infra health, cost, and capacity read-only snapshots.
+    allowed_capabilities:
+      - read_user_provided_context
+      - summarize
+      - generate_tables
+      - cite_provided_sources
+    constraints:
+      - no_deploy
+      - no_restart
+      - no_command_execution
+
+  - id: kanban-orchestrator
+    tier: A
+    category: reporting
+    summary: Board view, WIP, and blocker read-only overview.
+    allowed_capabilities:
+      - read_user_provided_context
+      - summarize
+      - generate_tables
+      - cite_provided_sources
+    constraints:
+      - read_only_mode
+      - no_move
+      - no_edit
+      - no_command_execution
+
+output_constraints:
+  max_response_chars: 500
+  max_sentences: 3
+  format_preference: table-first
+
+runtime_guards:
+  read_only: true
+  allow_mutations: false
+  allow_secrets: false
+  allow_deploy: false
+  allow_command_execution: false
+  file_access:
+    knowledge_sources_default: read-only
+    profile_isolation_required: true
+
+blocked_skill_patterns:
+  - id: unrestricted-terminal
+    category: remote-execution
+    reason: No shell/terminal execution in read-only query bot.
+    match:
+      capabilities_any:
+        - unrestricted_terminal
+        - arbitrary_shell
+        - local_command_execution
+  - id: credential-ops
+    category: credentials
+    reason: No credential access in read-only query bot.
+    match:
+      capabilities_any:
+        - credential_read
+        - credential_write
+        - token_management
+        - secret_rotation
+  - id: deploy-ops
+    category: deployment
+    reason: No deployment/release actions in read-only query bot.
+    match:
+      categories_any:
+        - deploy
+        - release
+        - infrastructure
+  - id: engineering-write-ops
+    category: engineering
+    reason: No code or repository writes in read-only query bot.
+    match:
+      capabilities_any:
+        - code_write
+        - repository_write
+        - dependency_install
+        - database_migration
+  - id: remote-admin
+    category: remote-execution
+    reason: No remote administration in read-only query bot.
+    match:
+      capabilities_any:
+        - ssh
+        - remote_command_execution
+        - remote_file_write
