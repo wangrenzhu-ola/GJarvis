@@ -37,10 +37,13 @@ User natural language (CLI / HTTP / Feishu webhook)
 
 ## Quickstart
 
+> Canonical repository: `wangrenzhu-ola/GJarvis` (`https://github.com/wangrenzhu-ola/GJarvis`). Historical `GaleJarvis` references are legacy only; new installer/docs/issues must use `GJarvis`. See [`docs/repository_canonical.md`](docs/repository_canonical.md).
+
 ### 1. Install for local development
 
 ```bash
-cd /Users/wangrenzhu/worktrees/GJarvis
+git clone git@github.com:wangrenzhu-ola/GJarvis.git
+cd GJarvis
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -U pip
@@ -179,7 +182,8 @@ GJarvis/
 ├── docs/
 │   ├── architecture.md
 │   ├── feishu_runtime.md
-│   └── gcw_handoff.md
+│   ├── gcw_handoff.md
+│   └── repository_canonical.md
 ├── scripts/docker/
 │   └── blackbox_acceptance.py
 ├── Dockerfile
