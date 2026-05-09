@@ -22,6 +22,7 @@ Useful safe checks:
 ```bash
 scripts/install-boss-mac.sh --dry-run
 scripts/install-boss-mac.sh --diagnose-launchd
+scripts/gjarvis-doctor.sh
 ```
 
 Generated profile files include:
@@ -98,3 +99,15 @@ Diagnostics:
 scripts/install-boss-mac.sh --diagnose-launchd
 HERMES_HOME="$HOME/.hermes-gjarvis-boss" hermes gateway status
 ```
+
+
+## Secret-free doctor验收
+
+Story #11 提供 `scripts/gjarvis-doctor.sh`，用于在不打印任何 token/secret 值的前提下检查 Boss Mac profile：
+
+```bash
+scripts/gjarvis-doctor.sh
+scripts/gjarvis-doctor.sh --profile-dir "$HOME/.hermes-gjarvis-boss" --no-launchctl
+```
+
+Doctor 覆盖：profile 隔离、Hermes/GJarvis profile 配置、launchd/gateway 模板与状态、Feishu/Lark 配置标记（仅报告 key 名，不输出值）、HKTMemory/企业知识库只读设置、Boss Skill Pack manifest/policy 安装，以及高风险技能/能力 blocklist。缺少运行时绑定（例如尚未 QR 绑定或尚未加载 launchd）会以 WARN 和修复建议呈现；缺少必需 profile/policy 文件或 blocklist 则为 FAIL。

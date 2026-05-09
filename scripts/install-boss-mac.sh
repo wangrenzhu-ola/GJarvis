@@ -234,6 +234,10 @@ EOF_README
 # Keep real secrets out of shell history, chat, screenshots, and git.
 GJARVIS_DEFAULT_REPO=wangrenzhu-ola/GJarvis
 GJARVIS_BOSS_PROFILE=~/.hermes-gjarvis-boss
+# Non-secret HKTMemory/enterprise knowledge defaults. Keep provider credentials out of this file.
+HKT_MEMORY_PROVIDER=hktmemory
+HKT_MEMORY_READ_ONLY=1
+HKT_MEMORY_WRITE_ENABLED=0
 # Do not place Feishu app secrets here unless Hermes documentation explicitly asks for it.
 # Prefer: HERMES_HOME=~/.hermes-gjarvis-boss hermes gateway setup
 EOF_ENV
@@ -265,6 +269,12 @@ skills:
 feishu:
   setup: hermes-native-gateway-setup
   qr_reimplemented_here: false
+enterprise_knowledge:
+  provider: hktmemory
+  access: read-only
+  read_only: true
+  write_enabled: false
+  credentials_in_profile: false
 gjarvis:
   default_repo: $DEFAULT_REPO
   issue_creation: dry-run-unless-explicit
@@ -441,6 +451,7 @@ Boss Skill Pack policy:
 Install/diagnose launchd later:
   scripts/install-boss-mac.sh --install-launchd
   scripts/install-boss-mac.sh --diagnose-launchd
+  scripts/gjarvis-doctor.sh
 
 Safety notes:
   - Infra profile ~/.hermes was not used or modified.
