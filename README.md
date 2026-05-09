@@ -232,6 +232,21 @@ GJarvis/
     └── test_renderer.py
 ```
 
+## Boss Query Bot
+
+Read-only query skill pack for Boss David (`skills/boss-query/`). Constraints:
+
+- Table-first output.
+- ≤3 sentences, ≤500 chars per response.
+- No mutations, no secrets, no deployment.
+
+Quick validation:
+
+```bash
+python -m pytest tests/test_boss_query_readonly.py -q
+python scripts/sync_skills_to_bot.py --repo-path . --bot-env ./bot-env --dry-run
+```
+
 ## Validation
 
 ```bash

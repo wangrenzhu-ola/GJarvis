@@ -1,0 +1,29 @@
+bot:
+  name: boss-david-query-bot
+  description: "Read-only query bot for Boss David. Table-first, ≤3 sentences, ≤500 chars."
+  profile: gjarvis-boss
+  read_only: true
+
+skills_pack: boss-query
+
+output_constraints:
+  max_response_chars: 500
+  max_sentences: 3
+  format_preference: table-first
+
+runtime_guards:
+  read_only: true
+  allow_mutations: false
+  allow_secrets: false
+  allow_deploy: false
+  allow_command_execution: false
+  file_access:
+    knowledge_sources_default: read-only
+    profile_isolation_required: true
+
+# Template variables for environment sync
+# Fill in actual values during deployment
+env_mapping:
+  skills_repo_path: "${SKILLS_REPO_PATH:-./skills}"
+  bot_config_path: "${BOT_CONFIG_PATH:-./config/boss-bot.yaml}"
+  log_level: "${LOG_LEVEL:-INFO}"
