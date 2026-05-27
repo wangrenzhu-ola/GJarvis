@@ -9,7 +9,18 @@ IFS=$'\n\t'
 readonly SCRIPT_NAME="$(basename "$0")"
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-readonly DEFAULT_PROFILE_DIR="$HOME/.hermes-gjarvis-boss"
+
+resolve_login_home() {
+  python3 - <<'PY' 2>/dev/null || printf '%s\n' "$HOME"
+import os
+import pwd
+
+print(pwd.getpwuid(os.getuid()).pw_dir)
+PY
+}
+
+readonly LOGIN_HOME="$(resolve_login_home)"
+readonly DEFAULT_PROFILE_DIR="$LOGIN_HOME/.hermes-gjarvis-boss"
 readonly DEFAULT_LABEL="com.gjarvis.boss.hermes-gateway"
 readonly DEFAULT_REPO="wangrenzhu-ola/GJarvis"
 readonly DEFAULT_MODEL="kimi-coding/kimi-k2.6"
@@ -29,7 +40,7 @@ usage() {
   cat <<USAGE
 Usage: $SCRIPT_NAME [options]
 
-Create an isolated Boss Mac Hermes/GJarvis profile at ~/.hermes-gjarvis-boss.
+Create an isolated Boss Mac Hermes/GJarvis profile at the login user's ~/.hermes-gjarvis-boss.
 Default behavior writes only local scaffold files and prints next steps; it does
 not install launchd, does not start services, and does not print or collect secrets.
 
@@ -37,7 +48,7 @@ Options:
   --profile-dir PATH       Profile directory (default: $DEFAULT_PROFILE_DIR)
   --dry-run                Show actions without writing files or running setup
   --force                  Overwrite scaffold files managed by this installer
-  --install-launchd        Install launchd plist into ~/Library/LaunchAgents
+  --install-launchd        Install launchd plist into the login user's ~/Library/LaunchAgents
   --load-launchd           With --install-launchd, bootstrap/kickstart the service
   --diagnose-launchd       Print launchd status/log commands for this profile
   --setup-feishu           Invoke Hermes native gateway setup for QR/binding
@@ -368,14 +379,14 @@ EOF_POLICY
 
 install_launchd() {
   local src="$PROFILE_DIR/launchd/$LABEL.plist"
-  local dst="$HOME/Library/LaunchAgents/$LABEL.plist"
+  local dst="$LOGIN_HOME/Library/LaunchAgents/$LABEL.plist"
   if [[ ! -f "$src" && "$DRY_RUN" -ne 1 ]]; then
     fail "missing launchd template: $src"
   fi
   if [[ "$DRY_RUN" -eq 1 ]]; then
     log "would install launchd plist $src -> $dst"
   else
-    mkdir -p "$HOME/Library/LaunchAgents"
+    mkdir -p "$LOGIN_HOME/Library/LaunchAgents"
     install -m 0644 "$src" "$dst"
     log "installed launchd plist: $dst"
   fi
@@ -477,7 +488,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$PROFILE_DIR" in
-  "$HOME/.hermes"|"$HOME/.hermes/"*) fail "refusing to use Infra Hermes profile path: $PROFILE_DIR" ;;
+  "$LOGIN_HOME/.hermes"|"$LOGIN_HOME/.hermes/"*|"$HOME/.hermes"|"$HOME/.hermes/"*) fail "refusing to use Infra Hermes profile path: $PROFILE_DIR" ;;
 esac
 
 check_deps
