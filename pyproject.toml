@@ -9,7 +9,7 @@ description = "Low-friction AI Infra Jarvis assistant for demand intake and GCW 
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = "GJarvis Contributors" }]
-dependencies = []
+dependencies = ["PyYAML>=6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

@@ -9,9 +9,20 @@ IFS=$'\n\t'
 readonly SCRIPT_NAME="$(basename "$0")"
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-readonly DEFAULT_PROFILE_DIR="$HOME/.hermes-gjarvis-boss"
+
+resolve_login_home() {
+  python3 - <<'PY' 2>/dev/null || printf '%s\n' "$HOME"
+import os
+import pwd
+
+print(pwd.getpwuid(os.getuid()).pw_dir)
+PY
+}
+
+readonly LOGIN_HOME="$(resolve_login_home)"
+readonly DEFAULT_PROFILE_DIR="$LOGIN_HOME/.hermes-gjarvis-boss"
 readonly DEFAULT_LABEL="com.gjarvis.boss.hermes-gateway"
-readonly LAUNCH_AGENTS_DIR="$HOME/Library/LaunchAgents"
+readonly LAUNCH_AGENTS_DIR="$LOGIN_HOME/Library/LaunchAgents"
 
 PROFILE_DIR="${GJARVIS_BOSS_PROFILE:-$DEFAULT_PROFILE_DIR}"
 LABEL="$DEFAULT_LABEL"
@@ -108,7 +119,7 @@ print_secret_key_names() {
 check_profile_path() {
   local area="profile-isolation"
   case "$PROFILE_DIR" in
-    "$HOME/.hermes"|"$HOME/.hermes/"*)
+    "$LOGIN_HOME/.hermes"|"$LOGIN_HOME/.hermes/"*|"$HOME/.hermes"|"$HOME/.hermes/"*)
       fail_check "$area" "profile path points at Infra Hermes profile: $(safe_path "$PROFILE_DIR")"
       remediate "Use an isolated Boss profile, e.g. scripts/install-boss-mac.sh --profile-dir '$DEFAULT_PROFILE_DIR'."
       return
