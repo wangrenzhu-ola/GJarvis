@@ -257,6 +257,11 @@ python scripts/docker/blackbox_acceptance.py
 python -m gjarvis.cli gcw-handoff https://github.com/wangrenzhu-ola/GJarvis/issues/1
 ```
 
+## Metabase card 5805 MCP
+
+A minimal read-only stdio MCP for optimizer spend reporting is documented in
+[`docs/metabase_card_5805_mcp.md`](docs/metabase_card_5805_mcp.md).
+
 ## Roadmap
 
 - **MVP+1: LLM/Hermes Parser**：用可配置 LLM/Hermes Gateway backend 增强自然语言结构化质量。
